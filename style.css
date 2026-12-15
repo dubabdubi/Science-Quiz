@@ -1,0 +1,94 @@
+/* 알고리즘 기말 게임과 같은 계열: 한 문제씩 푸는 카드 */
+:root{color-scheme:light;
+--bg:#ffffff;--ink:light-dark(#1f2733,#e6e9ee);--card:light-dark(#ffffff,#22262d);--line:light-dark(#cfd6df,#3a404a);
+--sub:light-dark(#66707e,#9aa3b0);--code:light-dark(#f7f8fa,#1c2026);--codeink:light-dark(#1f2733,#e6e9ee);--soft:light-dark(#eef2f7,#2c313a);
+--ok:#2f8f73;--no:#d14b5a;--hi:light-dark(#3d5a80,#8fb0d6);--hiink:light-dark(#ffffff,#14181d);--sh:light-dark(rgba(31,39,51,.08),rgba(0,0,0,.35))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Gowun Dodum',sans-serif}
+h1,h2,h3,.btn,.tab,.stamp,.hud b,.rank,.qtag{font-family:'Do Hyeon',sans-serif;font-weight:400}
+
+button:disabled:not(.opt){opacity:.5;cursor:default;transform:none!important}
+.wrap{max-width:1040px;margin:0 auto;padding:16px max(4vw,14px) 60px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin-bottom:18px}
+header h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0}
+header h1 span{color:var(--hi)}
+nav{display:flex;gap:8px;margin-left:auto}
+.tab,.btn,.opt,.stage{cursor:pointer;border:2px solid var(--line);color:var(--ink);background:var(--card)}
+.tab{font-size:19px;padding:8px 16px;min-height:44px;border-radius:12px;box-shadow:0 2px 10px var(--sh)}
+.tab[aria-selected=true],.btn{background:var(--hi);color:var(--hiink)}
+:focus-visible{outline:4px solid var(--ok);outline-offset:2px}
+.panel{display:none}.panel.on{display:block}
+.box{background:var(--card);border:2px solid var(--line);border-radius:18px;box-shadow:0 2px 10px var(--sh);padding:clamp(16px,3vw,26px)}
+.sub{color:var(--sub);font-size:14px}
+.h2{font-size:26px;margin:26px 0 10px}
+.stats{display:flex;gap:10px 24px;margin:0 0 16px}.stats b{font-family:'Do Hyeon';font-size:24px;margin-right:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.stage{font:inherit;text-align:left;display:flex;flex-direction:column;gap:6px;border-radius:16px;padding:16px 18px;box-shadow:0 2px 10px var(--sh);transition:transform .12s}
+.stage:hover,.opt:hover:not(:disabled),.btn:hover{transform:translate(-2px,-2px)}
+.stage h3{margin:0;font-size:26px;line-height:1.1}
+.stage .n,.stage .best{font-size:14px;color:var(--sub)}
+.stage .best{margin-top:auto;display:flex;justify-content:space-between}
+.stage .rk{font-family:'Do Hyeon';font-size:22px;color:var(--ink)}
+.stage.boss{grid-column:1/-1;border-color:var(--hi);border-width:2px;background:var(--soft)}.stage.boss h3{color:var(--hi)}
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin-bottom:12px}.hud b{font-size:26px}.hud .quit{margin-left:auto}
+.bar{height:12px;border:2px solid var(--line);border-radius:99px;background:var(--card);overflow:hidden;margin-bottom:14px}
+.bar i{display:block;height:100%;background:var(--hi)}
+.q{font-size:clamp(17px,2.6vw,20px);line-height:1.6;margin:0 0 14px;font-weight:700}
+.qtag{display:inline-block;font-size:15px;background:var(--hi);color:var(--hiink);padding:2px 10px;border-radius:99px;margin-bottom:10px}
+input.in{font-size:15px;width:5ch;padding:5px 4px;border:2px solid var(--line);border-radius:6px;background:light-dark(#fff,#111);color:var(--ink);text-align:center}
+input.in.ok{background:var(--ok);color:#fff;border-color:var(--ok)}
+input.in.no{background:var(--no);color:#fff;border-color:var(--no)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.opt{font:inherit;font-size:17px;text-align:left;min-height:56px;padding:10px 14px;border-radius:14px;box-shadow:0 2px 10px var(--sh);display:flex;gap:10px;align-items:center}
+.opt kbd{font-family:'Do Hyeon';border:2px solid var(--line);border-radius:6px;padding:0 6px}
+.opt.right{background:var(--ok);color:#fff}.opt.wrong{background:var(--no);color:#fff}.opt.dim{opacity:.45}
+.fb{margin-top:16px;border-top:3px dashed var(--line);padding-top:14px;display:none}.fb.on{display:block}
+.stamp{font-size:30px;line-height:1;display:inline-block;padding:4px 14px;border:3px solid currentColor;border-radius:10px;margin-bottom:10px}
+.stamp.ok{color:var(--ok)}.stamp.no{color:var(--no)}
+.combo{font-family:'Do Hyeon';font-size:22px;margin-left:10px}
+.why{line-height:1.7}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.btn{font-size:20px;min-height:48px;padding:8px 20px;border-radius:12px;box-shadow:0 2px 10px var(--sh)}
+.btn.ghost{background:var(--card);color:var(--ink)}.btn.sm{font-size:16px;min-height:44px;padding:6px 12px}
+.shake{animation:sh .35s}@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pop{animation:pp .3s}@keyframes pp{50%{transform:scale(1.02)}}
+@media (prefers-reduced-motion:reduce){.shake,.pop{animation:none}}
+.rank{font-size:clamp(90px,20vw,140px);line-height:1;margin:0}
+.res{display:grid;grid-template-columns:auto 1fr;gap:10px 28px;align-items:center}
+.wl{list-style:none;padding:0;display:grid;gap:12px}
+.wl li{border:2px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--card)}
+.wl .qq{font-weight:700;margin:4px 0 8px}.wl .aa{margin-bottom:6px}
+
+/* 시험지 느낌: 문제 문장·표·라벨은 명조체 */
+.q,.why,.opt span,.wl .qq{font-family:'Nanum Myeongjo',serif}
+.q{font-weight:700;letter-spacing:-.2px}
+@media(max-width:600px){.res{grid-template-columns:1fr}}
+
+/* 태그 · 단답 입력 */
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.qtag{margin:0}
+.qtag.ghost{background:var(--card);color:var(--sub);border:2px solid var(--line)}
+.qtag.jb{background:#c2410c;color:#fff}
+.qtag.lec{background:#1d4ed8;color:#fff}
+.opts{grid-template-columns:1fr}
+.opt{min-height:52px}
+input.in{width:min(100%,32ch);text-align:left;font-size:18px;padding:10px 12px;border-radius:10px}
+.right-ans{margin:10px 0 4px;font-size:17px}.right-ans b{color:var(--ok)}
+.wl .tags{margin-bottom:4px}
+
+/* 과사논: 파트 묶음 · 다지선다 */
+.sec{display:flex;align-items:baseline;gap:10px;font-size:26px;margin:28px 0 10px}
+.sec small{font-family:'Gowun Dodum';font-size:14px;color:var(--sub)}
+.stage.part{grid-column:1/-1;border-width:2px;border-color:var(--pc);background:color-mix(in srgb,var(--pc) 7%,#fff)}
+.stage.part h3{color:var(--pc)}
+.stage.wk{border-left:6px solid var(--pc)}
+.p-phys{--pc:#1d4ed8}.p-chem{--pc:#7c3aed}.p-bio{--pc:#15803d}.p-all{--pc:#3d5a80}
+.qtag.p-phys,.qtag.p-chem,.qtag.p-bio{background:var(--pc);color:#fff}
+.qtag.mul{background:#b45309;color:#fff}
+.opt .ck{flex:none;width:22px;height:22px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;font-size:15px;line-height:1}
+.opt.pick{border-color:var(--hi);background:var(--soft)}
+.opt.pick .ck{background:var(--hi);border-color:var(--hi);color:#fff}
+.opt.pick .ck::after{content:'✓'}
+.opt.miss{border:2px dashed var(--ok);color:var(--ok);background:var(--card)}
+.opt .mk{margin-left:auto;font-family:'Do Hyeon';font-size:15px;white-space:nowrap}
+.hint{font-size:14px;color:var(--sub);margin:-6px 0 12px}
