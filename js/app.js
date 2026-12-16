@@ -17,27 +17,37 @@ const BY_ID = {};
 for (const q of ALL) BY_ID[q.id] = q;
 const MULTI = ALL.filter(q => q.t === 'multi');
 
-// 스테이지: [id, 이름, 설명, 문제 만드는 함수, 종류(boss/part/wk/etc), 파트]
+// 묶음 스테이지는 전부 풀지 않고 주차마다 n문제씩 골고루 뽑는다.
+// 아직 안 풀어 본 문제를 먼저 뽑아서, 여러 번 풀면 전체를 한 바퀴 돌게 한다.
+function pickEven(pool, perWeek) {
+  let out = [];
+  for (const c of CH) {
+    const qs = shuf(pool.filter(q => q.ch === c.short));
+    const fresh = qs.filter(q => !save.seen[q.id]);
+    const old = qs.filter(q => save.seen[q.id]);
+    out = out.concat(fresh.concat(old).slice(0, perWeek));
+  }
+  return shuf(out);
+}
+
+// 스테이지: [id, 이름, 설명, 문제 만드는 함수, 종류(boss/part/wk/etc), 파트, 고정 문제 수(뽑는 스테이지만)]
 const STAGES = [
-  ['mock', '전체 실전 모의고사', '전 범위에서 40문제를 매번 새로 뽑아요 (물리·화학·생명 고르게)', () => {
-    let out = [];
-    for (const p of PARTS) out = out.concat(shuf(ALL.filter(q => q.part === p[0])).slice(0, p[0] === 'bio' ? 12 : 14));
-    return shuf(out);
-  }, 'boss', 'all'],
-  ['all', '전체 범위 전부', '1~14주차 모든 문제를 섞어서', () => shuf(ALL), 'boss', 'all'],
+  ['mock', '전체 실전 모의고사', '1~14주차에서 주차마다 3문제씩, 매번 새로 뽑아요', () => pickEven(ALL, 3), 'boss', 'all', CH.length * 3],
 ];
+const PER_PART = { phys: 6, chem: 6, bio: 8 };
 for (const p of PARTS) {
-  STAGES.push([p[0], p[1] + ' 전체', p[2], () => shuf(ALL.filter(q => q.part === p[0])), 'part', p[0]]);
+  const weeks = CH.filter(c => c.part === p[0]).length, per = PER_PART[p[0]];
+  STAGES.push([p[0], p[1] + ' 모의고사', `${p[2].split(' · ')[0]}에서 주차마다 ${per}문제씩 골고루 뽑아요 · 안 푼 문제 먼저`, () => pickEven(ALL.filter(q => q.part === p[0]), per), 'part', p[0], weeks * per]);
   for (const c of CH.filter(c => c.part === p[0])) {
     const nm = c.qs.filter(q => q.t === 'multi').length;
     STAGES.push([c.id, c.title, `객관식 ${c.qs.length - nm} · 다지선다 ${nm}`, () => shuf(ALL.filter(q => q.ch === c.short)), 'wk', p[0]]);
   }
 }
-STAGES.push(['multi', '다지선다만', '정답이 여러 개인 "모두 고르시오" 문제만 모았어요', () => shuf(MULTI), 'etc', 'all']);
+STAGES.push(['multi', '다지선다 모의고사', '정답이 여러 개인 "모두 고르시오" 문제만, 주차마다 2문제씩 · 안 푼 문제 먼저', () => pickEven(MULTI, 2), 'etc', 'all', CH.length * 2]);
 const stageOf = id => STAGES.find(s => s[0] === id);
 
 const KEY = 'gsn-final-game-v1';
-let save = { best: {}, wrong: [] };
+let save = { best: {}, wrong: [], seen: {} };
 try { Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { }
 save.wrong = save.wrong.filter(id => BY_ID[id]);
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { } };
@@ -46,9 +56,9 @@ const GM = document.getElementById('p-game');
 let st = null;
 
 function card(s) {
-  const [id, nm, d, make, kind, part] = s;
+  const [id, nm, d, make, kind, part, fixed] = s;
   const b = save.best[id];
-  const n = id === 'mock' ? 40 : make().length;
+  const n = fixed || make().length;
   const label = kind === 'boss' ? 'FINAL' : kind === 'part' ? 'PART' : kind === 'wk' ? 'STAGE' : 'BONUS';
   const cls = kind === 'boss' ? 'boss' : kind === 'part' ? 'part' : kind === 'wk' ? 'wk' : '';
   return `<button class="stage ${cls} p-${part}" data-s="${id}"><span class="n">${label} · ${n}문제</span><h3>${esc(nm)}</h3><span>${esc(d)}</span><span class="best"><span>${b ? `최고 ${b.right}/${b.n} 정답` : '아직 기록 없음'}</span><span class="rk">${b ? b.rank : '–'}</span></span></button>`;
@@ -56,7 +66,7 @@ function card(s) {
 
 function home() {
   st = null;
-  let h = `<div class="stats"><span><b>${ALL.length}</b>문제</span><span><b>${MULTI.length}</b>다지선다</span><span><b>${save.wrong.length}</b>오답노트</span></div>`;
+  let h = `<div class="stats"><span><b>${ALL.length}</b>문제</span><span><b>${MULTI.length}</b>다지선다</span><span><b>${ALL.filter(q => save.seen[q.id]).length}</b>푼 문제</span><span><b>${save.wrong.length}</b>오답노트</span></div>`;
   h += `<h2 class="sec">전체</h2><div class="grid">${STAGES.filter(s => s[4] === 'boss' || s[4] === 'etc').map(card).join('')}</div>`;
   for (const p of PARTS) {
     h += `<h2 class="sec p-${p[0]}" style="color:var(--pc)">${p[1]}<small>${esc(p[2].split(' · ')[0])}</small></h2>`;
@@ -144,6 +154,7 @@ function answerText(q) {
 function finish(ok) {
   st.done = true;
   const q = st.qs[st.i];
+  save.seen[q.id] = 1;
   if (ok) {
     st.combo++; st.max = Math.max(st.max, st.combo); st.right++;
     st.score += (q.t === 'multi' ? 150 : 100) + Math.min(st.combo - 1, 9) * 20;
