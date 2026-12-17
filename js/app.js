@@ -30,20 +30,32 @@ function pickEven(pool, perWeek) {
   return shuf(out);
 }
 
+// 시험 후기: 물리는 전부 "모두 고르시오" → 모의고사에서 물리는 다지선다만 뽑는다
+const examPool = ALL.filter(q => q.part !== 'phys' || q.t === 'multi');
+const partPool = p => examPool.filter(q => q.part === p);
+
 // 스테이지: [id, 이름, 설명, 문제 만드는 함수, 종류(boss/part/wk/etc), 파트, 고정 문제 수(뽑는 스테이지만)]
+// 모의고사는 물리·화학·생명이 비슷한 비중 (주차 수가 적은 생명은 주차마다 1문제 더)
+const MOCK_PER = { phys: 3, chem: 3, bio: 4 };
 const STAGES = [
-  ['mock', '전체 실전 모의고사', '1~14주차에서 주차마다 3문제씩, 매번 새로 뽑아요', () => pickEven(ALL, 3), 'boss', 'all', CH.length * 3],
+  ['mock', '전체 실전 모의고사', '물리·화학·생명 비슷한 비중으로 주차마다 골고루 · 물리는 전부 "모두 고르시오"', () => {
+    let out = [];
+    for (const p of PARTS) out = out.concat(pickEven(partPool(p[0]), MOCK_PER[p[0]]));
+    return shuf(out);
+  }, 'boss', 'all', 15 + 15 + 16],
 ];
 const PER_PART = { phys: 6, chem: 6, bio: 8 };
 for (const p of PARTS) {
   const weeks = CH.filter(c => c.part === p[0]).length, per = PER_PART[p[0]];
-  STAGES.push([p[0], p[1] + ' 모의고사', `${p[2].split(' · ')[0]}에서 주차마다 ${per}문제씩 골고루 뽑아요 · 안 푼 문제 먼저`, () => pickEven(ALL.filter(q => q.part === p[0]), per), 'part', p[0], weeks * per]);
+  const note = p[0] === 'phys' ? ' · 시험처럼 전부 "모두 고르시오"' : '';
+  STAGES.push([p[0], p[1] + ' 모의고사', `${p[2].split(' · ')[0]}에서 주차마다 ${per}문제씩 골고루 · 안 푼 문제 먼저${note}`, () => pickEven(partPool(p[0]), per), 'part', p[0], weeks * per]);
   for (const c of CH.filter(c => c.part === p[0])) {
     const nm = c.qs.filter(q => q.t === 'multi').length;
     STAGES.push([c.id, c.title, `객관식 ${c.qs.length - nm} · 다지선다 ${nm}`, () => shuf(ALL.filter(q => q.ch === c.short)), 'wk', p[0]]);
   }
 }
-STAGES.push(['multi', '다지선다 모의고사', '정답이 여러 개인 "모두 고르시오" 문제만, 주차마다 2문제씩 · 안 푼 문제 먼저', () => pickEven(MULTI, 2), 'etc', 'all', CH.length * 2]);
+STAGES.push(['jb', '기출 유형', '시험 후기에 나온 유형(학자↔이론, 빛의 근거, 몰질량·한계시약, 유전 방식…)만 · 전부 "모두 고르시오"', () => shuf(ALL.filter(q => q.jb)), 'etc', 'all']);
+STAGES.push(['multi', '모두 고르시오 모의고사', '정답이 여러 개인 "모두 고르시오" 문제만, 주차마다 2문제씩 · 안 푼 문제 먼저', () => pickEven(MULTI, 2), 'etc', 'all', CH.length * 2]);
 const stageOf = id => STAGES.find(s => s[0] === id);
 
 const KEY = 'gsn-final-game-v1';
@@ -72,7 +84,7 @@ function home() {
     h += `<h2 class="sec p-${p[0]}" style="color:var(--pc)">${p[1]}<small>${esc(p[2].split(' · ')[0])}</small></h2>`;
     h += `<div class="grid">${STAGES.filter(s => s[5] === p[0]).map(card).join('')}</div>`;
   }
-  h += `<p class="sub">객관식은 숫자 키(1~6)로 골라요. 다지선다는 숫자 키로 여러 개 고른 뒤 Enter 로 채점 (정답을 전부, 정확히 골라야 정답). 보기 순서는 매번 바뀌어요.</p>`;
+  h += `<p class="sub">객관식은 숫자 키(1~6)로 골라요. "모두 고르시오" 는 숫자 키로 여러 개 고른 뒤 Enter 로 채점 (정답을 전부, 정확히 골라야 정답). 보기 순서는 매번 바뀌어요.</p>`;
   GM.innerHTML = h;
 }
 
@@ -86,7 +98,8 @@ function start(id, list) {
 function tags(q) {
   let t = `<span class="qtag p-${q.part}">${esc(partName(q.part))}</span><span class="qtag ghost">${esc(q.ch)}</span>`;
   if (/^p\d/.test(q.src || '')) t += `<span class="qtag ghost">${esc(q.src)}</span>`;
-  if (q.t === 'multi') t += '<span class="qtag mul">다지선다</span>';
+  if (q.jb) t += '<span class="qtag jb">기출 유형</span>';
+  if (q.t === 'multi') t += '<span class="qtag mul">모두 고르시오</span>';
   return t;
 }
 
@@ -97,7 +110,7 @@ function show() {
   st.order = shuf(q.o.map((_, k) => k));
   let body;
   if (q.t === 'multi') {
-    body = `<p class="hint">정답이 여러 개예요. 모두 고른 뒤 채점하세요.</p>
+    body = `<p class="hint">시험처럼 정답이 몇 개인지는 안 알려 줘요 (2~3개). 모두 고른 뒤 채점하세요.</p>
     <div class="opts">${st.order.map((k, n) => `<button class="opt" data-m="${k}" aria-pressed="false"><kbd>${n + 1}</kbd><span class="ck"></span><span>${esc(q.o[k])}</span></button>`).join('')}</div>
     <div class="row"><button class="btn" id="grade">채점 ↵</button></div>`;
   } else {
